@@ -326,6 +326,26 @@ def test_a_file_from_an_offset_without_a_length(serve, tmp_path):
     assert response.body == b"456789"
 
 
+def test_a_file_positioned_past_its_end(serve, tmp_path):
+    path = tmp_path / "data.txt"
+    path.write_bytes(b"0123456789")
+
+    def app(environ, start_response):
+        start_response("200 OK", [])
+        f = path.open("rb")
+        f.seek(15)
+        return FileWrapper(f)
+
+    client = serve(app)
+    # two requests on one connection: the first response has no body, and
+    # the second is read as a response of its own
+    request = b"GET / HTTP/1.1\r\nHost: x\r\n\r\n"
+    last = b"GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"
+    answer = client.raw(request + last)
+    assert answer.count(b"HTTP/1.1 200 OK\r\n") == 2
+    assert answer.count(b"content-length: 0\r\n") == 2
+
+
 def test_a_file_with_a_shorter_length(serve, tmp_path):
     path = tmp_path / "data.txt"
     path.write_bytes(b"0123456789")

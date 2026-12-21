@@ -36,6 +36,7 @@ var
   Lock: TCriticalSection;
   LastHead: RawByteString;           { the last request head buffer }
   BadHeaderResult: cint;             { what bearings_respond answered to /bad }
+  NegLenResult, NegOffsetResult: cint; { what bearings_respond_file answered to /neg }
   WsEvents: TStringList;             { 'open <id> <path>', 'text <id> <msg>', ... }
   WsLastId: cuint64;
   TheServer: Pointer;                { for the WebSocket callback: set before any connection }
@@ -117,6 +118,14 @@ begin
   begin
     Fd := FpOpen(FilePath, O_RDONLY);
     bearings_respond_file(Ex, 200, nil, 0, Fd, 2, 5);
+  end
+  else if Path = '/neg' then
+  begin
+    Lock.Acquire;
+    NegLenResult := bearings_respond_file(Ex, 200, nil, 0, FpOpen(FilePath, O_RDONLY), 2, -5);
+    NegOffsetResult := bearings_respond_file(Ex, 200, nil, 0, FpOpen(FilePath, O_RDONLY), -1, 5);
+    Lock.Release;
+    bearings_respond(Ex, 200, nil, 0, PByte(PAnsiChar('after')), 5);
   end
   else if Path = '/bad' then
   begin
@@ -333,6 +342,7 @@ type
     procedure A_stream;
     procedure An_aborted_stream_sends_what_came_before;
     procedure A_file;
+    procedure A_negative_file_range_is_refused;
     procedure An_invalid_header_is_refused;
     procedure No_answer_is_a_500;
     procedure The_metrics;
@@ -495,6 +505,23 @@ begin
   A := Ask(Port, Get('/file'));
   AssertTrue(A, Pos('content-length: 5', A) > 0);
   AssertTrue(A, Copy(A, Length(A) - 4, 5) = '23456');
+end;
+
+procedure TTestCapiHttp.A_negative_file_range_is_refused;
+var
+  A: RawByteString;
+  L, O: cint;
+begin
+  A := Ask(Port, Get('/neg'));
+  Lock.Acquire;
+  L := NegLenResult;
+  O := NegOffsetResult;
+  Lock.Release;
+  AssertEquals('negative len', BEARINGS_INVALID, L);
+  AssertEquals('negative offset', BEARINGS_INVALID, O);
+  { nothing changed: the callback answered after the refusals }
+  AssertTrue(A, Pos('content-length: 5', A) > 0);
+  AssertTrue(A, Copy(A, Length(A) - 4, 5) = 'after');
 end;
 
 procedure TTestCapiHttp.An_invalid_header_is_refused;

@@ -30,7 +30,7 @@ type
   TTestReader = class(TTestCase)
   published
     procedure Length_forms_and_masks;
-    procedure Non_minimal_length_is_accepted;
+    procedure Non_minimal_length_is_1002;
     procedure Empty_messages;
     procedure Fragmented_message_with_control_frames_between;
     procedure Unmasked_frame_is_1002;
@@ -194,10 +194,11 @@ begin
   AssertEquals('mask 0', 'T5:' + Digest('hello') + '|', ReadAll(CFrame(WS_OP_TEXT, 'hello', True, 0), 0));
 end;
 
-procedure TTestReader.Non_minimal_length_is_accepted;
+procedure TTestReader.Non_minimal_length_is_1002;
 begin
-  AssertEquals('T3:' + Digest('abc') + '|', ReadAll(CFrameForm(WS_OP_TEXT, 'abc', 126), 0));
-  AssertEquals('T3:' + Digest('abc') + '|', ReadAll(CFrameForm(WS_OP_TEXT, 'abc', 127), 0));
+  AssertEquals('16-bit', 'E1002|', ReadAll(CFrameForm(WS_OP_TEXT, 'abc', 126), 0));
+  AssertEquals('64-bit', 'E1002|', ReadAll(CFrameForm(WS_OP_TEXT, 'abc', 127), 0));
+  AssertEquals('64-bit, fits in 16', 'E1002|', ReadAll(CFrameForm(WS_OP_BINARY, Pattern(65535), 127), 0));
 end;
 
 procedure TTestReader.Empty_messages;

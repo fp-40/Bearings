@@ -457,6 +457,9 @@ begin
   begin
     L := (QWord(FHdr[2]) shl 8) or FHdr[3];
     KeyAt := 4;
+    { RFC 6455 section 5.2: the shortest form that holds the length }
+    if L < 126 then
+      Exit(Fail(WS_CLOSE_PROTOCOL_ERROR, '16-bit length for a payload under 126 bytes'));
   end
   else if L = 127 then
   begin
@@ -466,6 +469,8 @@ begin
     for I := 2 to 9 do
       L := (L shl 8) or FHdr[I];
     KeyAt := 10;
+    if L < 65536 then
+      Exit(Fail(WS_CLOSE_PROTOCOL_ERROR, '64-bit length for a payload under 65536 bytes'));
   end;
   Move(FHdr[KeyAt], FMask[0], 4);
   FMaskPos := 0;

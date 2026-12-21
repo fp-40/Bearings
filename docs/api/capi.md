@@ -107,7 +107,7 @@ Routine | Thread | Result
 `bearings_metrics(srv, buf, len)` | any but a loop | the Prometheus text's length; copied when it is less than `len`
 `bearings_read(ex, buf, max)` | the callback | bytes of the body (0 at its end); -1 a body error (`bearings_body_error` has its text), -2 the request was canceled
 `bearings_respond(ex, status, headers, hlen, body, blen)` | the callback | 0; 1 canceled or already answered; -1 an invalid header (nothing changed: the callback may answer again)
-`bearings_respond_file(ex, status, headers, hlen, fd, offset, len)` | the callback | the same; the server owns `fd` from the call on, and closes it
+`bearings_respond_file(ex, status, headers, hlen, fd, offset, len)` | the callback | the same; -1 also for a negative `offset` or `len`; the server owns `fd` from the call on, and closes it, also when the call fails
 `bearings_begin_stream(ex, status, headers, hlen)`, `bearings_write(ex, data, len)`, `bearings_finish(ex)` | the callback | the same; `bearings_write` blocks while the client is behind
 `bearings_abort_stream(ex, msg)` | the callback | ends the body with an error: what was written is flushed, the last chunk is left out, the connection closes
 `bearings_is_canceled(ex)` | the callback | 1 when the client went away
@@ -130,7 +130,7 @@ connection by that id, from any thread:
 
 Routine | Result
 ------- | ------
-`bearings_ws_send(srv, id, data, len)` | 0; 1 closing or gone; 2 its output is at the high-water mark (nothing was queued)
+`bearings_ws_send(srv, id, data, len)` | 0; 1 closing or gone; 2 its output is at the high-water mark (nothing was queued). Always a text message: `data` must be UTF-8, there is no call that sends a binary one
 `bearings_ws_close(srv, id, code, reason)` | 0; 1 closing or gone
 `bearings_ws_subscribe(srv, id, topic, len)`, `bearings_ws_unsubscribe(...)` | 0; 1 closing or gone; -1 not a valid pattern (`bearings.ws.topics`: `/` levels, `+` and `#`)
 `bearings_ws_publish(srv, topic, tlen, data, len)` | 0; 1 after the stop; -1 not a valid topic. A text message to every subscriber, encoded once; one made after `bearings_ws_subscribe` returned reaches the new subscriber

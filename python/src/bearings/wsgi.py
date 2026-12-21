@@ -290,7 +290,7 @@ class Response:
             offset = filelike.tell()
         except OSError, ValueError, AttributeError:  # closed, or no tell()
             return False
-        length = info.st_size - offset
+        length = max(0, info.st_size - offset)  # positioned past the end: no body
         # at most the app's Content-Length; the server writes the length it
         # sends in place of that header
         for name, value in self.headers:

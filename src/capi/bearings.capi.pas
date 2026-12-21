@@ -949,16 +949,31 @@ end;
 
 function bearings_respond_file(Ex: TExchange; Status: cint; Headers: PAnsiChar; HLen: csize_t;
   Fd: cint; Offset, Len: cint64): cint; cdecl;
+var
+  HeadDone: Boolean;
 begin
+  HeadDone := False;
   try
+    { a negative length would be written as a Content-Length near 2^64,
+      with no body after it }
+    if (Offset < 0) or (Len < 0) then
+    begin
+      FpClose(Fd);
+      Exit(BEARINGS_INVALID);
+    end;
     if not SetHead(Ex, Status, Headers, HLen, True) then
     begin
       FpClose(Fd);
       Exit(BEARINGS_BAD_HEADER);
     end;
+    HeadDone := True;
     { a refused answer releases the body, which closes Fd }
     Result := Answer(Ex.Respond(BodyFile(Fd, Offset, Len, True)));
   except
+    { SetHead raised (out of memory): Fd was not handed over yet. After
+      that the body owns Fd, and Respond may have released it already }
+    if not HeadDone then
+      FpClose(Fd);
     Result := BEARINGS_ERROR;
   end;
 end;

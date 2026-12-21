@@ -84,7 +84,9 @@ int bearings_is_canceled(bearings_exchange *ex);
 
 /* 0 ok, 1 canceled or already answered, -1 invalid header, -3 internal error.
    With a body of known length (blen > 0; a file), a Content-Length among
-   the headers is left out: the server writes the length. */
+   the headers is left out: the server writes the length.
+   bearings_respond_file owns fd from the call on and closes it, also when
+   it fails; a negative offset or len is -1. */
 int bearings_respond(bearings_exchange *ex, int status, const char *headers, size_t hlen,
                      const char *body, size_t blen);
 int bearings_respond_file(bearings_exchange *ex, int status, const char *headers, size_t hlen,
@@ -95,7 +97,10 @@ int bearings_finish(bearings_exchange *ex);
 void bearings_abort_stream(bearings_exchange *ex, const char *msg);
 
 /* WebSockets, by id; any thread. 0 ok, 1 closing or gone, 2 full (send:
-   nothing was queued), -1 invalid topic, -3 internal error. */
+   nothing was queued), -1 invalid topic, -3 internal error.
+   bearings_ws_send and bearings_ws_publish send text messages: the data
+   must be UTF-8 (the peer fails the connection otherwise). A binary
+   message can be received, not sent. */
 int bearings_ws_send(bearings_server *srv, unsigned long long id, const char *data, size_t len);
 int bearings_ws_close(bearings_server *srv, unsigned long long id, int code, const char *reason);
 int bearings_ws_subscribe(bearings_server *srv, unsigned long long id,
