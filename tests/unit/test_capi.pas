@@ -21,8 +21,8 @@ program test_capi;
 {$mode objfpc}{$H+}
 
 uses
-  {$IFDEF UNIX}cthreads,{$ENDIF}
   {$IFDEF WD_DRD}cmem,{$ENDIF}            { the C heap: drd sees the blocks (as test_ws_echo) }
+  {$IFDEF UNIX}cthreads,{$ENDIF}
   Classes, SysUtils, SyncObjs, fpcunit, testregistry, consoletestrunner, Sockets, BaseUnix,
   ctypes, bearings.version, bearings.rt.sync, bearings.http.exchange, bearings.ws.frame, bearings.test.ws,
   bearings.capi;

@@ -31,8 +31,8 @@ program test_ws_echo;
 {$mode objfpc}{$H+}
 
 uses
-  {$IFDEF UNIX}cthreads,{$ENDIF}
   {$IFDEF WD_DRD}cmem,{$ENDIF}            { the C heap: drd sees the blocks (as test_workers) }
+  {$IFDEF UNIX}cthreads,{$ENDIF}
   Classes, SysUtils, StrUtils, BaseUnix, Sockets, ctypes, fpcunit, testregistry, consoletestrunner,
   bearings.rt.loop, bearings.rt.sync, bearings.rt.workers, bearings.rt.buf, bearings.http.headers,
   bearings.http.exchange, bearings.http1.config, bearings.server,
