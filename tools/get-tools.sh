@@ -4,10 +4,11 @@
 #
 #   build/tools/bin/wrk        wg/wrk at WRK_COMMIT (system OpenSSL, bundled LuaJIT)
 #   build/tools/bin/wrk2       giltene/wrk2 at WRK2_COMMIT (fixed-rate load, p99; docs/design/verification.md)
-#   build/tools/bin/valgrind   wrapper: the Ubuntu valgrind package VALGRIND_DEB,
-#                              fetched with apt-get download, checked against
-#                              VALGRIND_SHA256 and unpacked with dpkg -x (no install);
-#                              the wrapper sets VALGRIND_LIB
+#   build/tools/bin/valgrind   wrapper: uses system valgrind when present on
+#                              PATH; otherwise fetches the Ubuntu package
+#                              VALGRIND_DEB with apt-get download, checks
+#                              VALGRIND_SHA256 and unpacks with dpkg -x (no
+#                              install), setting VALGRIND_LIB
 #
 # Idempotent: a tool whose pinned version is already built is left alone
 # (build/tools/<tool>.stamp holds the pin). Re-run after a pin change.
@@ -86,9 +87,50 @@ get_wrk2() {
   echo "get-tools: wrk2 built"
 }
 
+find_system_valgrind() {
+  TOOLS_BIN_REAL=$(cd "$TOOLS/bin" && pwd -P)
+  P="${PATH:-}:"
+  while [ -n "$P" ]; do
+    D=${P%%:*}
+    P=${P#*:}
+    [ -n "$D" ] || D=.
+    if [ -x "$D/valgrind" ] && [ ! -d "$D/valgrind" ]; then
+      D_REAL=$(cd "$D" 2>/dev/null && pwd -P) || continue
+      if [ "$D_REAL" != "$TOOLS_BIN_REAL" ]; then
+        printf '%s\n' "$D_REAL/valgrind"
+        return 0
+      fi
+    fi
+  done
+  return 1
+}
+
 get_valgrind() {
+  if SYS_VG=$(find_system_valgrind) && SYS_VER=$("$SYS_VG" --version 2>/dev/null); then
+    STAMP="system:$SYS_VG:$SYS_VER"
+    if stamp_ok valgrind "$STAMP" && [ -x "$TOOLS/bin/valgrind" ]; then
+      echo "get-tools: valgrind $SYS_VER present ($SYS_VG)"; return 0
+    fi
+    rm -f "$TOOLS/bin/valgrind"
+    cat > "$TOOLS/bin/valgrind" <<EOF
+#!/bin/sh
+# wrapper written by tools/get-tools.sh: system $SYS_VER
+exec "$SYS_VG" "\$@"
+EOF
+    chmod +x "$TOOLS/bin/valgrind"
+    "$TOOLS/bin/valgrind" --version > /dev/null \
+      || { echo "get-tools: system valgrind at $SYS_VG does not run"; return 1; }
+    echo "$STAMP" > "$TOOLS/valgrind.stamp"
+    echo "get-tools: valgrind $SYS_VER wrapped ($SYS_VG)"
+    return 0
+  fi
+
   if stamp_ok valgrind "$VALGRIND_DEB" && [ -x "$TOOLS/bin/valgrind" ]; then
     echo "get-tools: valgrind $VALGRIND_DEB present"; return 0
+  fi
+  if ! command -v apt-get > /dev/null 2>&1 || ! command -v dpkg > /dev/null 2>&1; then
+    echo "get-tools: valgrind not found on PATH and apt-get/dpkg are unavailable; install valgrind via your package manager"
+    return 1
   fi
   echo "get-tools: fetching $VALGRIND_DEB"
   D="$TOOLS/deb"
@@ -104,6 +146,7 @@ get_valgrind() {
   rm -rf "$TOOLS/valgrind"
   mkdir -p "$TOOLS/valgrind"
   dpkg -x "$D/$VALGRIND_DEB" "$TOOLS/valgrind"
+  rm -f "$TOOLS/bin/valgrind"
   cat > "$TOOLS/bin/valgrind" <<EOF
 #!/bin/sh
 # wrapper written by tools/get-tools.sh: the unpacked $VALGRIND_DEB
