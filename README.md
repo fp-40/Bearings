@@ -107,6 +107,6 @@ Re-run the script after changing the library: the installed units are a copy. `f
 
 ## Version and license
 
-Version: `bearings.version.BEARINGS_VERSION` (0.5.0).
+Version: `bearings.version.BEARINGS_VERSION` (0.5.1).
 
 License: MIT (see `LICENSE`).
